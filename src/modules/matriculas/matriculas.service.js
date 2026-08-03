@@ -3,13 +3,17 @@ const { ApiError } = require('../../utils/ApiError');
 const { obtenerAnioActivo } = require('../../utils/academico');
 const { notificarATutor } = require('../../services/notificaciones.service');
 
-async function listar({ anio_lectivo_id, grado_id, estado, estudiante_id, page = 1, limit = 100 }) {
+async function listar({ anio_lectivo_id, grado_id, estado, estudiante_id, search, page = 1, limit = 100 }) {
   const anioId = anio_lectivo_id || (await obtenerAnioActivo())?.id;
   const condiciones = [];
   const params = [];
   if (anioId) { condiciones.push('m.anio_lectivo_id = ?'); params.push(anioId); }
   if (grado_id) { condiciones.push('m.grado_id = ?'); params.push(grado_id); }
   if (estado) { condiciones.push('m.estado = ?'); params.push(estado); }
+  if (search) {
+    condiciones.push('(e.nombre LIKE ? OR e.apellido LIKE ?)');
+    params.push(`%${search}%`, `%${search}%`);
+  }
   if (estudiante_id) {
     const ids = String(estudiante_id).split(',').filter(Boolean).map(Number);
     if (ids.length === 1) { condiciones.push('m.estudiante_id = ?'); params.push(ids[0]); }
@@ -28,7 +32,7 @@ async function listar({ anio_lectivo_id, grado_id, estado, estudiante_id, page =
      ${where} ORDER BY m.estado, e.apellido, e.nombre LIMIT ? OFFSET ?`,
     [...params, Number(limit), Number(offset)]
   );
-  const total = await query(`SELECT COUNT(*) AS n FROM matriculas m ${where}`, params);
+  const total = await query(`SELECT COUNT(*) AS n FROM matriculas m JOIN estudiantes e ON e.id = m.estudiante_id ${where}`, params);
   return { data: rows, pagination: { page: Number(page), limit: Number(limit), total: total[0].n } };
 }
 
