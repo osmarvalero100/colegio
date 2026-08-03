@@ -12,7 +12,7 @@ async function obtenerIdsHijosDeTutor(tutorId) {
   return rows.map((r) => r.id);
 }
 
-async function listar({ estudiante_id, estado, concepto_id, periodo_referencia, anio, mes, page = 1, limit = 100 }, user) {
+async function listar({ estudiante_id, estado, concepto_id, periodo_referencia, anio, mes, search, page = 1, limit = 100 }, user) {
   const condiciones = [];
   const params = [];
 
@@ -36,6 +36,10 @@ async function listar({ estudiante_id, estado, concepto_id, periodo_referencia, 
   if (periodo_referencia) { condiciones.push('p.periodo_referencia LIKE ?'); params.push(`%${periodo_referencia}%`); }
   if (anio) { condiciones.push('YEAR(p.fecha_emision) = ?'); params.push(anio); }
   if (mes) { condiciones.push('MONTH(p.fecha_emision) = ?'); params.push(mes); }
+  if (search) {
+    condiciones.push('(e.nombre LIKE ? OR e.apellido LIKE ?)');
+    params.push(`%${search}%`, `%${search}%`);
+  }
 
   const where = condiciones.length ? `WHERE ${condiciones.join(' AND ')}` : '';
   const offset = (page - 1) * limit;
@@ -51,7 +55,7 @@ async function listar({ estudiante_id, estado, concepto_id, periodo_referencia, 
      ${where} ORDER BY p.fecha_emision DESC, e.apellido LIMIT ? OFFSET ?`,
     [...params, Number(limit), Number(offset)]
   );
-  const total = await query(`SELECT COUNT(*) AS n FROM pagos p ${where}`, params);
+  const total = await query(`SELECT COUNT(*) AS n FROM pagos p JOIN estudiantes e ON e.id = p.estudiante_id ${where}`, params);
   return { data: rows, pagination: { page: Number(page), limit: Number(limit), total: total[0].n } };
 }
 
