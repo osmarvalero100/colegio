@@ -2,7 +2,7 @@ const { query } = require('../../config/db');
 const { ApiError } = require('../../utils/ApiError');
 const { obtenerAnioActivo } = require('../../utils/academico');
 
-async function listar({ search = '', especialidad_id, page = 1, limit = 100 }) {
+async function listar({ search = '', especialidad_id, materia_id, page = 1, limit = 100 }) {
   const offset = (page - 1) * limit;
   const condiciones = [];
   const params = [];
@@ -11,6 +11,10 @@ async function listar({ search = '', especialidad_id, page = 1, limit = 100 }) {
     params.push(`%${search}%`, `%${search}%`, `%${search}%`);
   }
   if (especialidad_id) { condiciones.push('p.especialidad_id = ?'); params.push(especialidad_id); }
+  if (materia_id) {
+    condiciones.push('EXISTS (SELECT 1 FROM materias_profesores mp WHERE mp.profesor_id = p.id AND mp.materia_id = ?)');
+    params.push(materia_id);
+  }
   const where = condiciones.length ? `WHERE ${condiciones.join(' AND ')}` : '';
   const rows = await query(
     `SELECT p.*, e.nombre AS especialidad,
