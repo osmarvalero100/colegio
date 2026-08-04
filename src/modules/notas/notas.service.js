@@ -90,15 +90,22 @@ async function obtenerPorId(id) {
   return rows[0];
 }
 
-async function planilla({ grado_id, materia_id, periodo_id }) {
+async function planilla({ grado_id, materia_id, periodo_id, search }) {
   const [periodo] = await query('SELECT id, anio_lectivo_id, nombre FROM periodos_academicos WHERE id = ?', [periodo_id]);
   if (!periodo) throw new ApiError(400, 'INVALID_REFERENCE', 'El periodo no existe');
+  const condiciones = ['m.grado_id = ?', 'm.anio_lectivo_id = ?', "m.estado IN ('Activa','Pendiente')"];
+  const params = [grado_id, periodo.anio_lectivo_id];
+  if (search) {
+    condiciones.push('(e.nombre LIKE ? OR e.apellido LIKE ? OR CONCAT(e.nombre, " ", e.apellido) LIKE ?)');
+    const like = `%${search}%`;
+    params.push(like, like, like);
+  }
   const estudiantes = await query(
     `SELECT e.id, e.nombre, e.apellido FROM estudiantes e
      JOIN matriculas m ON m.estudiante_id = e.id
-     WHERE m.grado_id = ? AND m.anio_lectivo_id = ? AND m.estado IN ('Activa','Pendiente')
+     WHERE ${condiciones.join(' AND ')}
      ORDER BY e.apellido, e.nombre`,
-    [grado_id, periodo.anio_lectivo_id]
+    params
   );
   const notas = await query(
     `SELECT * FROM notas WHERE materia_id = ? AND periodo_id = ?
