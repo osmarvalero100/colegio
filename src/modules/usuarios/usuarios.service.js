@@ -27,7 +27,16 @@ async function listar({ search = '', rol_id, page = 1, limit = 100 }) {
      ${where} ORDER BY u.id LIMIT ? OFFSET ?`,
     [...params, Number(limit), Number(offset)]
   );
-  const total = await query(`SELECT COUNT(*) AS n FROM usuarios u ${where}`, params);
+  const total = await query(
+    `SELECT COUNT(*) AS n FROM usuarios u
+     JOIN roles r ON r.id = u.rol_id
+     LEFT JOIN personal_administrativo pa ON pa.id = u.personal_administrativo_id
+     LEFT JOIN profesores p ON p.id = u.profesor_id
+     LEFT JOIN estudiantes e ON e.id = u.estudiante_id
+     LEFT JOIN tutores t ON t.id = u.tutor_id
+     ${where}`,
+    params
+  );
   return { data: rows, pagination: { page: Number(page), limit: Number(limit), total: total[0].n } };
 }
 
